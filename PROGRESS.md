@@ -27,13 +27,20 @@
 | `main.py` | رابط خط فرمان آزمایشی (`scan` / `search` / `stats`) |
 | `tests/` | ۷ تست کامل (همه پاس) + تست دستی doc/xls/OCR فارسی |
 
-## بخش ۲ — رابط کاربری ⏳ بعدی
-- `app/ui/` با PySide6 + PySide6-Fluent-Widgets (FluentWindow، تم روشن/تیره، RTL)
-- صفحه‌ها: داشبورد/اسکن (انتخاب پوشه، نوار پیشرفت، توقف/ادامه) · جست‌وجو (پنل فیلترها، جدول ۲۰تایی، قبلی/بعدی، پیش‌نمایش متن و اطلاعات استخراج‌شده) · دسته‌بندی‌ها (ساخت/ویرایش، نمایش، انتخاب و کپی/جابه‌جایی، تاریخچه و برگشت) · تنظیمات (زبان، تم، OCR، پوشه‌های مستثنی، فهرست نام‌ها)
-- `app/i18n.py` ترجمهٔ فارسی/انگلیسی
-- `app/core/exporters.py`: Excel (openpyxl, RTL)، Word (python-docx, RTL)، PDF (reportlab + arabic-reshaper + python-bidi + فونت وزیرمتن)
-- اسکن در `QThread` و به‌روزرسانی رابط با سیگنال
-- `main.py` بدون آرگومان → `app.ui.main_window.run()`
+## بخش ۲ — رابط کاربری ✅ انجام شد
+| فایل | کار |
+|---|---|
+| `app/i18n.py` | همهٔ متن‌های رابط به فارسی/انگلیسی، قالب‌بندی عدد/حجم/تاریخ شمسی، `parse_date` (شمسی یا میلادی) |
+| `app/core/exporters.py` | خروجی Excel (دو برگه، RTL)، Word (جدول RTL، افقی)، PDF (reportlab + reshaper + bidi + وزیرمتن، شکستن خط فارسی) |
+| `app/ui/common.py` | دکمه‌ها، اعلان‌ها، تأیید، `FuncWorker`/`ScanWorker` (QThread) |
+| `app/ui/filter_panel.py` | فرم فیلترها (مشترک بین جست‌وجو و ویرایش دسته) |
+| `app/ui/results_view.py` | جدول ۲۰تایی + صفحه‌بندی، انتخاب بین صفحه‌ها، پیش‌نمایش متن و اطلاعات، کپی/جابه‌جایی، پنجرهٔ خروجی |
+| `app/ui/pages.py` | خانه/اسکن، جست‌وجو، دسته‌بندی‌ها، تاریخچه (برگرداندن)، تنظیمات |
+| `app/ui/main_window.py` | FluentWindow، فونت وزیرمتن، RTL، تم، `run()` |
+| `app/assets/` | فونت وزیرمتن (OFL)، `icon.png`، `icon.ico` |
+| `tests/test_ui.py` | تست رابط بدون نمایش (fa و en) — همهٔ ۹ تست پاس |
+
+اجرای رابط: `python main.py` (بدون آرگومان)
 
 ## بخش ۳ — ساخت فایل نصبی ⏳
 - `build/app.spec` برای PyInstaller (onedir)

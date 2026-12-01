@@ -21,6 +21,14 @@ def app_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def assets_dir() -> Path:
+    return app_root() / "app" / "assets"
+
+
+def font_path(weight: str = "Regular") -> Path:
+    return assets_dir() / "fonts" / f"Vazirmatn-{weight}.ttf"
+
+
 def data_dir() -> Path:
     """Per-user folder for the database, settings and logs."""
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_DATA_HOME")
