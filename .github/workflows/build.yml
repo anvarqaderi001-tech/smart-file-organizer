@@ -1,0 +1,102 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to publish the Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Install Tesseract OCR + Persian language data
+        shell: pwsh
+        run: |
+          choco install tesseract -y --no-progress
+          $tess = "C:\Program Files\Tesseract-OCR"
+          if (-not (Test-Path "$tess\tesseract.exe")) { throw "Tesseract was not installed" }
+          Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata/raw/main/fas.traineddata" -OutFile "$tess\tessdata\fas.traineddata"
+          if (-not (Test-Path "$tess\tessdata\eng.traineddata")) {
+            Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata/raw/main/eng.traineddata" -OutFile "$tess\tessdata\eng.traineddata"
+          }
+          & "$tess\tesseract.exe" --list-langs
+          "TESSERACT_CMD=$tess\tesseract.exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TESSDATA_PREFIX=$tess\tessdata"   | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Build app with PyInstaller
+        run: pyinstaller SmartFileOrganizer.spec --noconfirm
+
+      - name: Bundle Tesseract next to the app
+        shell: pwsh
+        run: |
+          $src = "C:\Program Files\Tesseract-OCR"
+          $dst = "dist\SmartFileOrganizer\tesseract"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$src\*.exe", "$src\*.dll" $dst
+          New-Item -ItemType Directory -Force "$dst\tessdata" | Out-Null
+          Copy-Item "$src\tessdata\fas.traineddata", "$src\tessdata\eng.traineddata", "$src\tessdata\osd.traineddata" "$dst\tessdata" -ErrorAction SilentlyContinue
+          Copy-Item "$src\tessdata\configs" "$dst\tessdata\configs" -Recurse -ErrorAction SilentlyContinue
+          Remove-Item "$dst\unins*.exe" -ErrorAction SilentlyContinue
+          & "$dst\tesseract.exe" --list-langs
+
+      - name: Smoke-test the built app
+        shell: pwsh
+        run: |
+          $env:TESSDATA_PREFIX = ""; $env:TESSERACT_CMD = ""
+          $p = Start-Process "dist\SmartFileOrganizer\SmartFileOrganizer.exe" -ArgumentList "stats" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "app exited with $($p.ExitCode)" }
+
+      - name: Work out version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
+          else { $v = "0.0.${{ github.run_number }}" }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build Setup.exe with Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+            $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          iscc /DMyAppVersion=${{ steps.ver.outputs.version }} installer\setup.iss
+
+      - name: Upload installer (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartFileOrganizer-Setup
+          path: Output\*.exe
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Output/*.exe
+          name: Smart File Organizer ${{ github.ref_name }}
+          body: |
+            فایل `SmartFileOrganizer-Setup-*.exe` را دانلود و اجرا کنید.
+            Download `SmartFileOrganizer-Setup-*.exe` and run it.

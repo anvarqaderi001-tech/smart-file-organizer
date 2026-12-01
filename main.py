@@ -70,7 +70,17 @@ def _cli(argv: list[str]) -> int:
     return 0
 
 
+def _windowed_logging() -> None:
+    """A windowed .exe has no console: send stdout/stderr to a log file instead."""
+    if sys.stdout is None or sys.stderr is None:
+        from app.config import data_dir
+        log = open(data_dir() / "app.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
+
+
 def main() -> int:
+    _windowed_logging()
     if len(sys.argv) > 1:
         return _cli(sys.argv[1:])
     try:

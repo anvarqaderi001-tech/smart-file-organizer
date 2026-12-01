@@ -62,6 +62,7 @@ def find_tessdata() -> str | None:
     env = os.environ.get("TESSDATA_PREFIX")
     for c in [
         Path(env) if env else None,
+        Path(sys.executable).parent / "tesseract" / "tessdata",
         app_root() / "tesseract" / "tessdata",
         app_root() / "tessdata",
     ]:

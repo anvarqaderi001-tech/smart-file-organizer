@@ -42,11 +42,20 @@
 
 اجرای رابط: `python main.py` (بدون آرگومان)
 
-## بخش ۳ — ساخت فایل نصبی ⏳
-- `build/app.spec` برای PyInstaller (onedir)
-- `installer/setup.iss` برای Inno Setup، همراه Tesseract + fas/eng tessdata
-- `.github/workflows/build.yml` روی windows-latest: تست، ساخت، انتشار Setup.exe در Releases با برچسب `v*`
-- `README.md` راهنمای فارسی نصب و استفاده
+## بخش ۳ — ساخت فایل نصبی ✅ انجام شد
+| فایل | کار |
+|---|---|
+| `SmartFileOrganizer.spec` | دستور PyInstaller (یک‌پوشه‌ای، بدون کنسول، با آیکون و فونت‌ها) |
+| `installer/setup.iss` | Inno Setup: نصب بدون نیاز به ادمین، میانبر دسکتاپ و منوی استارت |
+| `.github/workflows/build.yml` | روی windows-latest: تست → PyInstaller → Tesseract + fas/eng → Setup.exe؛ با برچسب `v*` در Releases منتشر می‌شود |
+| `README.md` | راهنمای فارسی نصب و استفاده |
+
+انتشار نسخهٔ جدید: `git tag v1.0.1 && git push origin v1.0.1`
+
+## ایده‌های بعدی (اختیاری)
+- فارسی کردن خود صفحه‌های نصب‌کننده (فایل زبان Persian.isl)
+- پایش خودکار پوشه‌ها (اسکن خودکار هنگام تغییر فایل‌ها)
+- استخراج متن عکس‌های داخل فایل‌های Word/PDF
 
 ## نکات فنی
 - تست‌ها: `python -m pytest -q` (برای OCR فارسی `TESSDATA_PREFIX` را به پوشه‌ای با `fas.traineddata` بدهید)
