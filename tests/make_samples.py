@@ -49,16 +49,13 @@ def make_all(folder: str | Path) -> dict[str, Path]:
     out["txt"] = d / "note.txt"
     out["txt"].write_text(FA_TEXT, encoding="utf-8")
 
-    # image with Persian text for OCR (needs a font with Persian glyphs)
+    # image for OCR (plain Latin text: Persian shaping depends on the platform's font engine)
     font = _persian_font()
     if font:
         from PIL import Image, ImageDraw, ImageFont
         img = Image.new("RGB", (1400, 220), "white")
         dr = ImageDraw.Draw(img)
-        f = ImageFont.truetype(font, 48, layout_engine=ImageFont.Layout.RAQM) \
-            if ImageFont.core.HAVE_RAQM else ImageFont.truetype(font, 48)
-        dr.text((1350, 60), "قرارداد شماره موبایل 09121112233", fill="black", font=f,
-                anchor="ra", direction="rtl" if ImageFont.core.HAVE_RAQM else None)
+        dr.text((60, 60), "Contract phone 09121112233", fill="black", font=ImageFont.truetype(font, 64))
         out["png"] = d / "scan.png"
         img.save(out["png"])
 
