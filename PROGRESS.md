@@ -47,10 +47,10 @@
 |---|---|
 | `SmartFileOrganizer.spec` | دستور PyInstaller (یک‌پوشه‌ای، بدون کنسول، با آیکون و فونت‌ها) |
 | `installer/setup.iss` | Inno Setup: نصب بدون نیاز به ادمین، میانبر دسکتاپ و منوی استارت |
-| `.github/workflows/build.yml` | روی windows-latest: تست → PyInstaller → Tesseract + fas/eng → Setup.exe؛ با برچسب `v*` در Releases منتشر می‌شود |
+| `.github/workflows/build.yml` | روی windows-latest: تست → PyInstaller → Tesseract + fas/eng → Setup.exe؛ هر push به main در Releases منتشر می‌شود |
 | `README.md` | راهنمای فارسی نصب و استفاده |
 
-انتشار نسخهٔ جدید: `git tag v1.0.1 && git push origin v1.0.1`
+انتشار نسخهٔ جدید: هر push به شاخهٔ main خودکار یک Release تازه (`v1.0.<شماره اجرا>`) می‌سازد.
 
 ## ایده‌های بعدی (اختیاری)
 - فارسی کردن خود صفحه‌های نصب‌کننده (فایل زبان Persian.isl)

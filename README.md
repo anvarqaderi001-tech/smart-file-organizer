@@ -46,8 +46,8 @@ python -m pytest -q            # tests
 ```
 
 **Building the installer:** every push to `main` runs `.github/workflows/build.yml` on Windows
-(tests → PyInstaller → bundle Tesseract + Persian data → Inno Setup) and attaches the installer as a
-workflow artifact. Pushing a tag like `v1.0.1` also publishes it as a GitHub Release.
+(tests → PyInstaller → bundle Tesseract + Persian data → Inno Setup) and publishes the installer as a
+GitHub Release (version `1.0.<run number>`; the major/minor part comes from `APP_VERSION` in `app/config.py`).
 
 | Path | Purpose |
 |---|---|

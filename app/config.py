@@ -11,7 +11,7 @@ from pathlib import Path
 APP_NAME = "SmartFileOrganizer"
 APP_TITLE_FA = "سازمان‌دهندهٔ هوشمند فایل"
 APP_TITLE_EN = "Smart File Organizer"
-APP_VERSION = "0.1.0"
+APP_VERSION = "1.0.0"
 
 
 def app_root() -> Path:
