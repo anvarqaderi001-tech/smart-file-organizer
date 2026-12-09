@@ -18,7 +18,7 @@ from app.core import fileops, ocr
 from app.core.db import Database
 from app.core.search import Filter, search
 from app.i18n import t
-from app.ui.common import ScanWorker, button, confirm, notify
+from app.ui.common import ScanWorker, button, confirm, notify, restart_app
 from app.ui.filter_panel import FilterPanel
 from app.ui.results_view import KIND_COLORS, ResultsView
 
@@ -253,7 +253,7 @@ class HomePage(Page):
 
 # ====================================================================== search
 class CategoryDialog(MessageBoxBase):
-    def __init__(self, parent, name: str = "", color: str = "#2563eb", flt: Filter | None = None,
+    def __init__(self, parent, name: str = "", color: str = "#0d9488", flt: Filter | None = None,
                  with_filter: bool = True):
         super().__init__(parent)
         self.viewLayout.addWidget(SubtitleLabel(t("c.edit") if name else t("c.new")))
@@ -398,7 +398,7 @@ class CategoriesPage(QWidget):
         for i, c in enumerate(self.cats):
             n = search(self.db, Filter.from_dict(c["filter"]), page_size=1).total
             it = QListWidgetItem(f"●  {c['name']}   ({t('c.files', n=i18n.num(n))})")
-            it.setForeground(QColor(c["color"] or "#2563eb"))
+            it.setForeground(QColor(c["color"] or "#0d9488"))
             self.list.addItem(it)
             if c["id"] == select_id:
                 sel_row = i
@@ -435,7 +435,7 @@ class CategoriesPage(QWidget):
         c = self._current()
         if not c:
             return
-        dlg = CategoryDialog(self.window(), c["name"], c["color"] or "#2563eb", Filter.from_dict(c["filter"]))
+        dlg = CategoryDialog(self.window(), c["name"], c["color"] or "#0d9488", Filter.from_dict(c["filter"]))
         if dlg.exec() and dlg.validate():
             name, color, flt = dlg.values()
             try:
@@ -512,7 +512,9 @@ class SettingsPage(Page):
         lay.setContentsMargins(0, 0, 12, 0)
         lay.setSpacing(12)
 
-        def card(title):
+        self._advanced: list[QWidget] = []   # shown only when "Advanced settings" is on
+
+        def card(title, advanced=False):
             c = SimpleCardWidget()
             g = QGridLayout(c)
             g.setContentsMargins(18, 14, 18, 14)
@@ -520,21 +522,26 @@ class SettingsPage(Page):
             g.setVerticalSpacing(10)
             g.addWidget(StrongBodyLabel(title), 0, 0, 1, 2)
             lay.addWidget(c)
+            if advanced:
+                self._advanced.append(c)
             return g
 
-        def add(g, label, w):
+        def add(g, label, w, advanced=False):
             r = g.rowCount()
             lab = BodyLabel(label)
             lab.setWordWrap(True)
             g.addWidget(lab, r, 0)
             g.addWidget(w, r, 1, alignment=Qt.AlignLeading | Qt.AlignVCenter)
+            if advanced:
+                self._advanced += [lab, w]
 
         g = card(t("s.appearance"))
         self.lang = ComboBox()
         self.lang.addItem("فارسی", userData="fa")
         self.lang.addItem("English", userData="en")
+        self.lang.addItem("کوردی (سۆرانی)", userData="ckb")
         self.lang.setMinimumWidth(200)
-        self.lang.setCurrentIndex(0 if settings.language == "fa" else 1)
+        self.lang.setCurrentIndex(max(0, self.lang.findData(settings.language)))
         add(g, t("s.language"), self.lang)
         self.theme = ComboBox()
         for k in ("auto", "light", "dark"):
@@ -556,21 +563,29 @@ class SettingsPage(Page):
         self.ocr_pages.setMinimumWidth(150)
         self.ocr_pages.setRange(1, 1000)
         self.ocr_pages.setValue(settings.max_pdf_ocr_pages)
-        add(g, t("s.ocr_pages"), self.ocr_pages)
+        add(g, t("s.ocr_pages"), self.ocr_pages, advanced=True)
         self.max_mb = SpinBox()
         self.max_mb.setLayoutDirection(Qt.LeftToRight)
         self.max_mb.setMinimumWidth(150)
         self.max_mb.setRange(1, 10000)
         self.max_mb.setValue(settings.max_file_mb)
-        add(g, t("s.max_mb"), self.max_mb)
+        add(g, t("s.max_mb"), self.max_mb, advanced=True)
         self.workers = SpinBox()
         self.workers.setLayoutDirection(Qt.LeftToRight)
         self.workers.setMinimumWidth(150)
         self.workers.setRange(1, 16)
         self.workers.setValue(settings.workers)
-        add(g, t("s.workers"), self.workers)
+        add(g, t("s.workers"), self.workers, advanced=True)
+
+        g = card(t("s.advanced"))
+        self.advanced = SwitchButton()
+        self.advanced.setOnText(t("yes"))
+        self.advanced.setOffText(t("no"))
+        self.advanced.checkedChanged.connect(self._show_advanced)
+        add(g, "", self.advanced)
 
         c = SimpleCardWidget()
+        self._advanced.append(c)
         v = QVBoxLayout(c)
         v.setContentsMargins(18, 14, 18, 14)
         v.addWidget(StrongBodyLabel(t("s.excludes")))
@@ -588,18 +603,19 @@ class SettingsPage(Page):
         v.addWidget(hint)
         lay.addWidget(c)
 
-        g = card(t("s.data"))
+        g = card(t("s.data"), advanced=True)
         path = CaptionLabel(str(data_dir()))
         path.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        add(g, t("s.db_path"), path)
+        add(g, t("s.db_path"), path, advanced=True)
         clear = button(t("s.clear_index"), FIF.DELETE)
         clear.clicked.connect(self.clear_index)
-        add(g, "", clear)
+        add(g, "", clear, advanced=True)
 
-        g = card(t("s.about"))
+        g = card(t("s.about"), advanced=True)
         about = BodyLabel(f"{APP_TITLE_FA} — {APP_TITLE_EN}\nv{APP_VERSION}")
-        add(g, "", about)
+        add(g, "", about, advanced=True)
         lay.addStretch(1)
+        self._show_advanced(False)
 
         self.root.addWidget(_scroll(body), 1)
         save = button(t("s.save"), FIF.SAVE, "primary")
@@ -608,6 +624,10 @@ class SettingsPage(Page):
         row.addStretch(1)
         row.addWidget(save)
         self.root.addLayout(row)
+
+    def _show_advanced(self, on: bool):
+        for w in self._advanced:
+            w.setVisible(on)
 
     def save(self):
         lang_changed = self.lang.currentData() != self.s.language
@@ -621,6 +641,8 @@ class SettingsPage(Page):
         self.s.person_names = [x.strip() for x in self.names.toPlainText().splitlines() if x.strip()]
         self.s.save()
         notify(self, "success", t("s.saved"), t("s.restart") if lang_changed else "", 5000)
+        if lang_changed and confirm(self, t("s.restart_title"), t("s.restart_ask")):
+            restart_app()
 
     def clear_index(self):
         if confirm(self, t("s.clear_index"), t("s.clear_confirm")):

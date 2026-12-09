@@ -16,7 +16,7 @@ from typing import Callable
 from app.config import Settings
 from app.core.db import Database
 from app.core.entities import extract_entities
-from app.core.extractors import EXT_KIND, ExtractOptions, extract, kind_of
+from app.core.extractors import EXT_KIND, TEXT_KINDS, ExtractOptions, extract, kind_of
 
 
 @dataclass
@@ -88,16 +88,17 @@ class Scanner:
                 continue
 
     # ---------------------------------------------- work
-    def _process(self, path: str, st: os.stat_result) -> tuple[dict, str, list]:
+    def _process(self, path: str, st: os.stat_result, deep: bool = True) -> tuple[dict, str, list]:
         self._run.wait()
         p = Path(path)
         kind = kind_of(path)
         meta = {"path": str(p), "name": p.name, "folder": str(p.parent), "ext": p.suffix.lower(),
                 "kind": kind, "size": st.st_size, "mtime": st.st_mtime,
                 "ctime": getattr(st, "st_birthtime", st.st_ctime), "scanned_at": time.time(),
-                "ocr_used": 0, "text_len": 0, "error": None}
+                "ocr_used": 0, "text_len": 0, "error": None,
+                "deep": int(deep or kind not in TEXT_KINDS)}
         text, ents = "", []
-        if kind != "other":
+        if kind in TEXT_KINDS and deep:
             if st.st_size > self.s.max_file_mb * 1024 * 1024:
                 meta["error"] = f"skipped: larger than {self.s.max_file_mb} MB"
             else:
@@ -112,8 +113,15 @@ class Scanner:
                     ents = extract_entities(text, self.s.person_names)
         return meta, text, ents
 
-    def run(self, roots: list[str] | None = None, force: bool = False) -> ScanProgress:
-        """Blocking scan. Run it in a background thread from the UI."""
+    def run(self, roots: list[str] | None = None, force: bool = False, deep: bool = True,
+            only_kinds: list[str] | set[str] | None = None) -> ScanProgress:
+        """Blocking scan. Run it in a background thread from the UI.
+
+        deep=False is a fast scan: only names and file details are stored, no text is read.
+        An already-indexed file is re-read when a deep scan finds it was only scanned fast.
+        only_kinds limits the work to those file kinds; other files are left as they are.
+        """
+        only = set(only_kinds) if only_kinds else None
         roots = [str(Path(r)) for r in (roots or self.s.roots)]
         pr = self.progress = ScanProgress()
         todo: list[tuple[str, os.stat_result]] = []
@@ -123,10 +131,13 @@ class Scanner:
         for root in roots:
             known = self.db.known_files(root)
             for path, st in self._walk(root):
-                seen.add(path)
+                seen.add(path)   # also when ignored below, so it is not treated as deleted
+                if only is not None and kind_of(path) not in only:
+                    continue
                 pr.found += 1
                 old = known.get(path)
-                if not force and old and abs(old[0] - st.st_mtime) < 1 and old[1] == st.st_size:
+                if not force and old and abs(old[0] - st.st_mtime) < 1 and old[1] == st.st_size \
+                        and (old[2] or not deep):
                     pr.skipped += 1
                 else:
                     todo.append((path, st))
@@ -158,7 +169,7 @@ class Scanner:
                     path, st = next(it)
                 except StopIteration:
                     return False
-                futures[pool.submit(self._process, path, st)] = path
+                futures[pool.submit(self._process, path, st, deep)] = path
                 return True
 
             for _ in range(workers * 2):  # bounded queue keeps memory low

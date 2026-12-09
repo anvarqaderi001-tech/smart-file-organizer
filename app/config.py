@@ -11,7 +11,8 @@ from pathlib import Path
 APP_NAME = "SmartFileOrganizer"
 APP_TITLE_FA = "سازمان‌دهندهٔ هوشمند فایل"
 APP_TITLE_EN = "Smart File Organizer"
-APP_VERSION = "1.0.0"
+APP_TITLE_KU = "ڕێکخەری زیرەکی فایل"
+APP_VERSION = "1.1.0"
 
 
 def app_root() -> Path:
@@ -89,7 +90,8 @@ class Settings:
     max_pdf_ocr_pages: int = 40       # OCR at most this many scanned pages per PDF
     max_text_chars: int = 2_000_000   # cap stored text per file
     workers: int = max(1, min(4, (os.cpu_count() or 2) - 1))  # tuned for 8 GB RAM
-    language: str = "fa"              # UI language: fa / en
+    language: str = "fa"              # UI language: fa / en / ckb (Sorani Kurdish)
+    welcome_done: bool = False        # the first-run language screen has been shown
     theme: str = "auto"               # auto / light / dark
     person_names: list[str] = field(default_factory=list)  # user-supplied names to detect
 

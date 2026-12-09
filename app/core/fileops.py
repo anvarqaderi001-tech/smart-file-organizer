@@ -31,8 +31,12 @@ def _free_name(target: Path) -> Path:
 
 def transfer(db: Database, file_ids: list[int], dest_folder: str, mode: str = "copy",
              keep_structure_from: str | None = None,
+             by_kind: bool | dict[str, str] = False,
              on_progress: Callable[[int, int], None] | None = None) -> OpResult:
-    """mode: 'copy' or 'move'. keep_structure_from: recreate sub-folders relative to this folder."""
+    """mode: 'copy' or 'move'. keep_structure_from: recreate sub-folders relative to this folder.
+
+    by_kind: put every file type in its own sub-folder (a dict maps kind -> folder name).
+    """
     assert mode in ("copy", "move")
     dest = Path(dest_folder)
     dest.mkdir(parents=True, exist_ok=True)
@@ -44,9 +48,12 @@ def transfer(db: Database, file_ids: list[int], dest_folder: str, mode: str = "c
         src = Path(row["path"])
         try:
             sub = dest
+            if by_kind:
+                names = by_kind if isinstance(by_kind, dict) else {}
+                sub = dest / names.get(row["kind"], row["kind"].capitalize())
             if keep_structure_from:
                 try:
-                    sub = dest / src.parent.relative_to(keep_structure_from)
+                    sub = sub / src.parent.relative_to(keep_structure_from)
                 except ValueError:
                     pass
             sub.mkdir(parents=True, exist_ok=True)

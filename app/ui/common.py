@@ -7,11 +7,11 @@ import traceback
 from dataclasses import asdict
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QUrl, Signal
+from PySide6.QtCore import QObject, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QWidget
-from qfluentwidgets import (InfoBar, InfoBarPosition, MessageBox, PrimaryPushButton, PushButton,
-                            TransparentPushButton)
+from PySide6.QtWidgets import QHBoxLayout, QWidget
+from qfluentwidgets import (BodyLabel, InfoBar, InfoBarPosition, MessageBox, PrimaryPushButton, PushButton,
+                            RadioButton, TransparentPushButton)
 
 from app.core.scanner import Scanner
 from app.i18n import t
@@ -26,6 +26,36 @@ def button(text: str, icon=None, kind: str = "normal", parent: QWidget | None = 
     return b
 
 
+class RadioRow(QWidget):
+    """Radio button with its own text label (the stock one cuts off its text in right-to-left layouts).
+
+    Put `.radio` in a QButtonGroup; isChecked / setChecked / toggled work like on a normal radio button."""
+    toggled = Signal(bool)
+
+    def __init__(self, text: str, parent: QWidget | None = None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.radio = RadioButton()
+        self.label = BodyLabel(text)
+        self.label.setCursor(Qt.PointingHandCursor)
+        self.label.mousePressEvent = lambda _e: self.radio.isEnabled() and self.radio.click()
+        row.addWidget(self.radio)
+        row.addWidget(self.label)
+        row.addStretch(1)
+        self.radio.toggled.connect(self.toggled)
+
+    def isChecked(self) -> bool:
+        return self.radio.isChecked()
+
+    def setChecked(self, on: bool) -> None:
+        self.radio.setChecked(on)
+
+
+radio = RadioRow
+
+
 def notify(parent: QWidget, kind: str, title: str, content: str = "", ms: int = 3500):
     fn = {"success": InfoBar.success, "error": InfoBar.error,
           "warning": InfoBar.warning}.get(kind, InfoBar.info)
@@ -38,6 +68,14 @@ def confirm(parent: QWidget, title: str, content: str) -> bool:
     box.yesButton.setText(t("yes"))
     box.cancelButton.setText(t("no"))
     return bool(box.exec())
+
+
+def restart_app():
+    """Start a fresh copy of the program and quit this one."""
+    from PySide6.QtWidgets import QApplication
+    cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, *sys.argv]
+    subprocess.Popen(cmd)
+    QApplication.quit()
 
 
 def open_path(path: str):
@@ -77,13 +115,14 @@ class ScanWorker(QThread):
     progress = Signal(dict)
     finished_scan = Signal(dict)
 
-    def __init__(self, db, settings, roots: list[str], force: bool = False):
+    def __init__(self, db, settings, roots: list[str], force: bool = False, deep: bool = True,
+                 only_kinds: list[str] | None = None):
         super().__init__()
         self.scanner = Scanner(db, settings, on_progress=lambda p: self.progress.emit(asdict(p)))
-        self.roots, self.force = roots, force
+        self.roots, self.force, self.deep, self.only_kinds = roots, force, deep, only_kinds
 
     def run(self):
-        pr = self.scanner.run(self.roots, force=self.force)
+        pr = self.scanner.run(self.roots, force=self.force, deep=self.deep, only_kinds=self.only_kinds)
         self.finished_scan.emit(asdict(pr))
 
 

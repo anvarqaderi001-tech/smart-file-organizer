@@ -18,6 +18,8 @@ class Filter:
     filename: str = ""                    # substring of file name
     kinds: list[str] = field(default_factory=list)  # word/excel/pdf/image/powerpoint/text/other
     folder: str = ""                      # only files under this folder
+    folders: list[str] = field(default_factory=list)  # only files under any of these folders
+    text_column: str = ""                 # "" = name and content, "body" = content only
     modified_from: str = ""               # YYYY-MM-DD (file modified date)
     modified_to: str = ""
     size_min_kb: int | None = None
@@ -54,10 +56,19 @@ class SearchResult:
     rows: list[dict]
 
 
-def _fts_query(text: str) -> str:
+def _fts_query(text: str, column: str = "") -> str:
     """Turn user text into a safe FTS5 query: every word must appear (prefix match)."""
     terms = re.findall(r"\w+", normalize(text))
-    return " AND ".join(f'"{t}"*' for t in terms)
+    q = " AND ".join(f'"{t}"*' for t in terms)
+    return f"{column} : ({q})" if q and column in ("name", "body") else q
+
+
+def _under(folder: str) -> tuple[str, list]:
+    """Condition for 'inside this folder' (the separator keeps D:\\Docs from matching D:\\Docs2)."""
+    base = folder.rstrip("\\/")
+    esc = base.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    sep = "\\\\" if "\\" in folder else "/"
+    return "(f.path = ? OR f.path LIKE ? ESCAPE '\\')", [base, esc + sep + "%"]
 
 
 def _ts(day: str, end: bool = False) -> float:
@@ -74,7 +85,7 @@ def build_where(flt: Filter) -> tuple[str, list]:
     conds: list[tuple[str, list]] = []
 
     if flt.text.strip():
-        q = _fts_query(flt.text)
+        q = _fts_query(flt.text, flt.text_column)
         if q:
             conds.append(("f.id IN (SELECT rowid FROM fts WHERE fts MATCH ?)", [q]))
     if flt.filename.strip():
@@ -82,7 +93,10 @@ def build_where(flt: Filter) -> tuple[str, list]:
     if flt.kinds:
         conds.append((f"f.kind IN ({','.join('?' * len(flt.kinds))})", list(flt.kinds)))
     if flt.folder.strip():
-        conds.append(("f.path LIKE ?", [flt.folder.rstrip("\\/") + "%"]))
+        conds.append(_under(flt.folder.strip()))
+    if flt.folders:
+        parts = [_under(f) for f in flt.folders]
+        conds.append((" OR ".join(c for c, _ in parts), [p for _, ps in parts for p in ps]))
     if flt.modified_from:
         conds.append(("f.mtime >= ?", [_ts(flt.modified_from)]))
     if flt.modified_to:
@@ -165,7 +179,7 @@ def _attach_snippets(db: Database, rows: list[dict], flt: Filter) -> None:
     if not rows:
         return
     ids = [r["id"] for r in rows]
-    q = _fts_query(flt.text) if flt.text.strip() else ""
+    q = _fts_query(flt.text, flt.text_column) if flt.text.strip() else ""
     snips: dict[int, str] = {}
     if q:
         for r in db.query(

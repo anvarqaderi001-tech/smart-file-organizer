@@ -7,7 +7,7 @@ from app.config import Settings
 from app.core import entities as E
 from app.core import fileops
 from app.core.db import Database
-from app.core.extractors import extract
+from app.core.extractors import TEXT_KINDS, extract
 from app.core.scanner import Scanner
 from app.core.search import Filter, all_ids, extract_table, search
 from tests.make_samples import make_all
@@ -134,3 +134,65 @@ def test_ocr_image(env):
     text = extract(str(files["png"])).text
     from app.core.textnorm import normalize
     assert "09121112233" in normalize(text).replace(" ", "")
+
+
+# ---------------------------------------------------------------- version 1.1 engine
+def test_new_kinds_and_fast_then_deep_scan(env):
+    tmp, files, db, s = env
+    docs = tmp / "docs"
+    for name in ("clip.mp4", "song.mp3", "backup.zip"):
+        (docs / name).write_bytes(b"x")
+    kinds = {"clip.mp4": "video", "song.mp3": "audio", "backup.zip": "archive"}
+
+    # fast scan: names only, no text is read
+    pr = Scanner(db, s).run(deep=False)
+    assert pr.done == pr.found == len(files) + 3
+    assert {r["name"]: r["kind"] for r in db.query("SELECT name, kind FROM files")}["clip.mp4"] == "video"
+    assert search(db, Filter(kinds=["video", "audio", "archive"])).total == 3
+    assert search(db, Filter(text="قرارداد", text_column="body")).total == 0
+    assert search(db, Filter(filename="قرارداد")).total == 1             # name search works without reading
+    for r in db.query("SELECT kind, deep FROM files"):                    # no text to read = already "deep"
+        assert r["deep"] == (0 if r["kind"] in TEXT_KINDS else 1)
+
+    # a fast scan again changes nothing; a deep scan re-reads only what was skipped
+    assert Scanner(db, s).run(deep=False).done == 0
+    readable = db.query("SELECT COUNT(*) n FROM files WHERE deep=0")[0]["n"]
+    assert readable >= 6
+    pr = Scanner(db, s).run(deep=True)
+    assert pr.done == readable and pr.skipped == pr.found - readable
+    assert search(db, Filter(text="قرارداد", text_column="body")).total >= 2
+    assert Scanner(db, s).run(deep=True).done == 0
+
+
+def test_only_kinds_keeps_other_files(env):
+    tmp, files, db, s = env
+    Scanner(db, s).run()
+    total = db.stats()["files"]
+    pr = Scanner(db, s).run(only_kinds=["excel"], force=True)
+    assert pr.done == 1 and pr.removed == 0 and db.stats()["files"] == total
+
+
+def test_folders_filter_and_body_only(env):
+    tmp, files, db, s = env
+    other = tmp / "docs2"
+    other.mkdir()
+    (other / "extra.txt").write_text("قرارداد تازه", encoding="utf-8")
+    Scanner(db, s).run(roots=[str(tmp / "docs"), str(other)])
+    in_docs = search(db, Filter(folders=[str(tmp / "docs")])).total
+    assert in_docs == len(files)                                          # "docs2" is not "docs"
+    assert search(db, Filter(folders=[str(other)])).total == 1
+    assert search(db, Filter(folders=[str(other), str(tmp / "docs")])).total == len(files) + 1
+    # "قرارداد" is both in file names and in text; body-only ignores names
+    both = search(db, Filter(text="قرارداد")).total
+    body = search(db, Filter(text="قرارداد", text_column="body")).total
+    assert body >= 1 and body <= both
+
+
+def test_transfer_by_kind(env):
+    tmp, files, db, s = env
+    Scanner(db, s).run()
+    dest = tmp / "sorted"
+    ids = all_ids(db, Filter(kinds=["word", "excel"]))
+    res = fileops.transfer(db, ids, str(dest), "copy", by_kind={"word": "ورد"})
+    assert res.ok == 2
+    assert {p.name for p in dest.iterdir()} == {"ورد", "Excel"}

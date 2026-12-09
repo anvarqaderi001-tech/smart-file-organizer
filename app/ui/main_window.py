@@ -7,15 +7,17 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import (FluentIcon as FIF, FluentWindow, NavigationItemPosition, SplashScreen, Theme,
-                            setFontFamilies, setTheme, setThemeColor)
+                            isDarkTheme, qconfig, setFontFamilies, setTheme, setThemeColor)
 
 from app import i18n
-from app.config import APP_TITLE_EN, APP_TITLE_FA, Settings, assets_dir, font_path
+from app.config import APP_TITLE_EN, APP_TITLE_FA, APP_TITLE_KU, Settings, assets_dir, font_path
 from app.core.db import Database
 from app.i18n import t
+from app.ui.assistant import AssistantPage
 from app.ui.pages import CategoriesPage, HistoryPage, HomePage, SearchPage, SettingsPage
 
-ACCENT = "#2563eb"
+ACCENT_LIGHT, ACCENT_DARK = "#0d9488", "#14b8a6"   # teal; the lighter one reads better on a dark window
+TITLES = {"fa": APP_TITLE_FA, "ckb": APP_TITLE_KU}
 THEMES = {"auto": Theme.AUTO, "light": Theme.LIGHT, "dark": Theme.DARK}
 
 
@@ -23,7 +25,7 @@ class MainWindow(FluentWindow):
     def __init__(self, db: Database, settings: Settings):
         super().__init__()
         self.db, self.s = db, settings
-        self.setWindowTitle(APP_TITLE_FA if i18n.is_rtl() else APP_TITLE_EN)
+        self.setWindowTitle(TITLES.get(i18n.language(), APP_TITLE_EN))
         icon = assets_dir() / "icon.png"
         if icon.is_file():
             self.setWindowIcon(QIcon(str(icon)))
@@ -34,12 +36,14 @@ class MainWindow(FluentWindow):
         self.splash.setIconSize(QSize(96, 96))
         self.show()
 
+        self.assistant = AssistantPage(db, settings, self)
         self.home = HomePage(db, settings, self)
         self.search = SearchPage(db, self)
         self.categories = CategoriesPage(db, self)
         self.history = HistoryPage(db, self)
         self.settings_page = SettingsPage(db, settings, self)
 
+        self.addSubInterface(self.assistant, FIF.ROBOT, t("nav.assistant"))
         self.addSubInterface(self.home, FIF.HOME, t("nav.home"))
         self.addSubInterface(self.search, FIF.SEARCH, t("nav.search"))
         self.addSubInterface(self.categories, FIF.TAG, t("nav.categories"))
@@ -50,6 +54,8 @@ class MainWindow(FluentWindow):
 
         # keep views in sync
         self.home.indexChanged.connect(self._index_changed)
+        self.assistant.indexChanged.connect(self._index_changed)
+        self.assistant.results.changed.connect(self._files_changed)
         self.search.categoriesChanged.connect(self.categories.reload)
         self.search.results.changed.connect(self._files_changed)
         self.categories.results.changed.connect(self._files_changed)
@@ -59,6 +65,7 @@ class MainWindow(FluentWindow):
         self.stackedWidget.currentChanged.connect(self._page_changed)
 
         self.search.run_search()
+        self.switchTo(self.assistant)
         self.splash.finish()
 
     def _index_changed(self):
@@ -84,15 +91,23 @@ class MainWindow(FluentWindow):
             self.titleBar.resize(self.width() - 48, self.titleBar.height())
 
     def closeEvent(self, e):
-        w = self.home.worker
-        if w and w.isRunning():
-            w.scanner.cancel()
-            w.wait(5000)
+        for w in (self.home.worker, self.assistant.worker):
+            if w and w.isRunning():
+                w.scanner.cancel()
+                w.wait(5000)
         super().closeEvent(e)
 
 
-def setup_app(settings: Settings) -> QApplication:
+def apply_accent(*_):
+    setThemeColor(ACCENT_DARK if isDarkTheme() else ACCENT_LIGHT)
+
+
+def apply_language(app: QApplication, settings: Settings) -> None:
     i18n.set_language(settings.language)
+    app.setLayoutDirection(Qt.RightToLeft if i18n.is_rtl() else Qt.LeftToRight)
+
+
+def setup_app(settings: Settings) -> QApplication:
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("SmartFileOrganizer")
@@ -104,16 +119,24 @@ def setup_app(settings: Settings) -> QApplication:
     family = families[0] if families else "Segoe UI"
     setFontFamilies([family, "Segoe UI", "Tahoma"])
     app.setFont(QFont(family, 10))
-    if i18n.is_rtl():
-        app.setLayoutDirection(Qt.RightToLeft)
+    apply_language(app, settings)
     setTheme(THEMES.get(settings.theme, Theme.AUTO))
-    setThemeColor(ACCENT)
+    apply_accent()
+    qconfig.themeChanged.connect(apply_accent)
     return app
 
 
 def run() -> int:
     settings = Settings.load()
     app = setup_app(settings)
+    if not settings.welcome_done:           # first start only: choose the language
+        from app.ui.welcome import WelcomeDialog
+        dlg = WelcomeDialog()
+        if not dlg.exec() or dlg.choice is None:
+            return 0
+        settings.language, settings.welcome_done = dlg.choice, True
+        settings.save()
+        apply_language(app, settings)
     db = Database()
     win = MainWindow(db, settings)
     win.show()

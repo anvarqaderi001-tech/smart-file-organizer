@@ -13,7 +13,7 @@ from app.core.textnorm import normalize
 from app.i18n import parse_date, t
 from app.ui.common import button
 
-KINDS = ["word", "excel", "pdf", "image", "powerpoint", "text", "other"]
+KINDS = ["word", "excel", "pdf", "image", "powerpoint", "video", "audio", "archive", "text", "other"]
 
 
 def _line(ph: str = "") -> LineEdit:

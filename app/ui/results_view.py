@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QFileDialog, QHBoxLayout, QHeaderView,
                                QSplitter, QTableWidgetItem, QVBoxLayout, QWidget)
 from qfluentwidgets import (Action, BodyLabel, CaptionLabel, CheckBox, ComboBox, FluentIcon as FIF,
-                            MessageBoxBase, PlainTextEdit, RadioButton, RoundMenu, SimpleCardWidget,
+                            MessageBoxBase, PlainTextEdit, RoundMenu, SimpleCardWidget,
                             StrongBodyLabel, SubtitleLabel, TableWidget, ToolButton, isDarkTheme)
 
 from app import i18n
@@ -17,10 +17,11 @@ from app.core import exporters, fileops
 from app.core.db import Database
 from app.core.search import PAGE_SIZE, Filter, all_ids, search
 from app.i18n import t
-from app.ui.common import FuncWorker, button, confirm, keep, notify, open_folder, open_path
+from app.ui.common import FuncWorker, button, confirm, keep, notify, open_folder, open_path, radio
 
 KIND_COLORS = {"word": "#2b579a", "excel": "#217346", "pdf": "#d13438", "image": "#8764b8",
-               "powerpoint": "#c43e1c", "text": "#5c6b7a", "other": "#7a7a7a"}
+               "powerpoint": "#c43e1c", "text": "#5c6b7a", "other": "#7a7a7a",
+               "video": "#0f766e", "audio": "#b45309", "archive": "#6b7280"}
 
 
 # ====================================================================== dialogs
@@ -36,11 +37,11 @@ class ExportDialog(MessageBoxBase):
         self.viewLayout.addWidget(self.fmt)
 
         self.viewLayout.addWidget(StrongBodyLabel(t("x.scope")))
-        self.scope_sel = RadioButton(t("x.scope_sel", n=i18n.num(n_selected)))
-        self.scope_all = RadioButton(t("x.scope_all", n=i18n.num(n_total)))
+        self.scope_sel = radio(t("x.scope_sel", n=i18n.num(n_selected)))
+        self.scope_all = radio(t("x.scope_all", n=i18n.num(n_total)))
         grp = QButtonGroup(self)
-        grp.addButton(self.scope_sel)
-        grp.addButton(self.scope_all)
+        grp.addButton(self.scope_sel.radio)
+        grp.addButton(self.scope_all.radio)
         (self.scope_sel if n_selected else self.scope_all).setChecked(True)
         self.scope_sel.setEnabled(n_selected > 0)
         self.viewLayout.addWidget(self.scope_sel)
@@ -122,7 +123,7 @@ class PreviewPane(SimpleCardWidget):
         groups: dict[str, list[str]] = {}
         for e in self.db.get_entities(file_id):
             groups.setdefault(e["type"], []).append(e["value"])
-        accent = "#60a5fa" if isDarkTheme() else "#2563eb"
+        accent = "#2dd4bf" if isDarkTheme() else "#0d9488"
         html = "<br>".join(
             f"<b style='color:{accent}'>{t('e.' + tp)}:</b> " + " ، ".join(dict.fromkeys(v[:15]))
             for tp, v in groups.items())

@@ -1,4 +1,6 @@
-"""Persian / English UI strings.  t("key") returns the text for the current language."""
+"""Persian / English / Sorani Kurdish UI strings.  t("key") returns the text for the current language.
+
+S holds (Persian, English); Kurdish lives in app/i18n_ku.py and falls back to English per key."""
 from __future__ import annotations
 
 _lang = "fa"
@@ -10,6 +12,7 @@ S: dict[str, tuple[str, str]] = {
     "nav.categories": ("دسته‌بندی‌ها", "Categories"),
     "nav.history": ("تاریخچهٔ عملیات", "Operations history"),
     "nav.settings": ("تنظیمات", "Settings"),
+    "nav.assistant": ("دستیار", "Assistant"),
     # home / scan
     "home.title": ("خوش آمدید", "Welcome"),
     "home.subtitle": ("پوشه‌ها را اضافه کنید تا برنامه متن همهٔ فایل‌ها را بخواند و فهرست کند.",
@@ -38,6 +41,8 @@ S: dict[str, tuple[str, str]] = {
     "kind.word": ("ورد", "Word"), "kind.excel": ("اکسل", "Excel"), "kind.pdf": ("PDF", "PDF"),
     "kind.image": ("عکس", "Image"), "kind.powerpoint": ("پاورپوینت", "PowerPoint"),
     "kind.text": ("متنی", "Text"), "kind.other": ("سایر", "Other"),
+    "kind.video": ("ویدیو", "Video"), "kind.audio": ("صدا", "Audio"), "kind.archive": ("فشرده", "Archive"),
+    "kind.all": ("همه", "All"),
     # filters
     "f.title": ("فیلترها", "Filters"),
     "f.text": ("متن داخل فایل", "Text in file"),
@@ -158,6 +163,44 @@ S: dict[str, tuple[str, str]] = {
     "s.clear_index": ("پاک کردن کل فهرست", "Clear the whole index"),
     "s.clear_confirm": ("کل فهرست پاک شود؟ (فایل‌های شما دست نمی‌خورند)", "Clear the whole index? (your files are not touched)"),
     "s.about": ("درباره", "About"),
+    "s.advanced": ("تنظیمات پیشرفته", "Advanced settings"),
+    "s.restart_title": ("اجرای دوبارهٔ برنامه", "Restart the app"),
+    "s.restart_ask": ("برای اعمال زبان جدید باید برنامه دوباره اجرا شود. الان دوباره اجرا شود؟",
+                      "The app must restart to apply the new language. Restart now?"),
+    # assistant
+    "as.title": ("دستیار ساده", "Simple assistant"),
+    "as.subtitle": ("در چند قدم فایل‌های موردنظرتان را پیدا کنید و کپی یا جابه‌جا کنید.",
+                    "Find the files you need in a few steps, then copy or move them."),
+    "as.step1": ("کجا؟", "Where?"), "as.step2": ("چه چیزی؟", "What?"),
+    "as.step3": ("چه کاری؟", "What to do?"), "as.step4": ("نتیجه", "Result"),
+    "as.where_hint": ("درایو یا پوشه‌ای را که می‌خواهید در آن بگردیم انتخاب کنید.",
+                      "Choose the drive or folder to look in."),
+    "as.drives": ("درایوها", "Drives"), "as.add_drive": ("افزودن درایو", "Add drive"),
+    "as.chosen": ("جاهای انتخاب‌شده", "Chosen places"),
+    "as.need_place": ("حداقل یک درایو یا پوشه انتخاب کنید.", "Choose at least one drive or folder."),
+    "as.what_kinds": ("چه نوع فایلی؟", "Which kind of file?"),
+    "as.keyword": ("کلمه یا عبارت (اختیاری)", "Word or phrase (optional)"),
+    "as.keyword_ph": ("مثلاً: بیمارستان", "e.g. hospital"),
+    "as.where_search": ("کلمه کجا جست‌وجو شود؟", "Where to look for the word?"),
+    "as.in_name": ("در نام فایل", "In the file name"), "as.in_text": ("داخل متن فایل", "Inside the file text"),
+    "as.in_both": ("هر دو", "Both"),
+    "as.deep_note": ("جست‌وجو در متن زمان بیشتری می‌برد، چون محتوای فایل‌ها خوانده می‌شود.",
+                     "Searching inside text takes longer because file contents are read."),
+    "as.action": ("با فایل‌های پیداشده چه شود؟", "What should happen to the files found?"),
+    "as.act_show": ("فقط نشان بده", "Just show them"), "as.act_copy": ("کپی کن", "Copy them"),
+    "as.act_move": ("جابه‌جا کن", "Move them"),
+    "as.dest": ("پوشهٔ مقصد", "Destination folder"), "as.new_folder": ("پوشهٔ جدید…", "New folder…"),
+    "as.new_folder_name": ("نام پوشهٔ جدید", "New folder name"),
+    "as.new_folder_parent": ("پوشهٔ جدید کجا ساخته شود؟", "Where to create the new folder?"),
+    "as.by_kind": ("هر نوع در زیرپوشهٔ خودش", "Each type in its own sub-folder"),
+    "as.need_dest": ("پوشهٔ مقصد را انتخاب کنید.", "Choose a destination folder."),
+    "as.next": ("بعدی", "Next"), "as.back": ("قبلی", "Back"), "as.start": ("شروع", "Start"),
+    "as.again": ("شروع دوباره", "Start over"),
+    "as.scanning": ("در حال بررسی فایل‌ها…", "Checking files…"),
+    "as.found_none": ("فایلی با این شرایط پیدا نشد.", "No files match."),
+    "as.run_copy": ("اجرا: کپی {n} فایل", "Run: copy {n} files"),
+    "as.run_move": ("اجرا: جابه‌جایی {n} فایل", "Run: move {n} files"),
+    "as.summary": ("{n} فایل پیدا شد", "{n} files found"),
     # common
     "ok": ("تأیید", "OK"), "cancel": ("انصراف", "Cancel"), "yes": ("بله", "Yes"), "no": ("خیر", "No"),
     "save": ("ذخیره", "Save"), "done": ("انجام شد", "Done"), "error": ("خطا", "Error"),
@@ -167,7 +210,7 @@ S: dict[str, tuple[str, str]] = {
 
 def set_language(lang: str) -> None:
     global _lang
-    _lang = "en" if lang == "en" else "fa"
+    _lang = lang if lang in ("fa", "en", "ckb") else "fa"
 
 
 def language() -> str:
@@ -175,34 +218,41 @@ def language() -> str:
 
 
 def is_rtl() -> bool:
-    return _lang == "fa"
+    return _lang in ("fa", "ckb")
 
 
 def t(key: str, **kw) -> str:
     pair = S.get(key)
     if pair is None:
         return key
-    s = pair[0] if _lang == "fa" else pair[1]
+    if _lang == "ckb":
+        from app.i18n_ku import KU
+        s = KU.get(key) or pair[1]
+    else:
+        s = pair[0] if _lang == "fa" else pair[1]
     return s.format(**kw) if kw else s
+
+
+_DIGITS = {"fa": str.maketrans("0123456789,.", "۰۱۲۳۴۵۶۷۸۹٬٫"),
+           "ckb": str.maketrans("0123456789,.", "٠١٢٣٤٥٦٧٨٩٬٫")}
 
 
 def num(n) -> str:
     """Format a number with thousands separators (Persian digits in fa)."""
     s = f"{n:,.0f}" if isinstance(n, (int, float)) else str(n)
-    if _lang == "fa":
-        s = s.translate(str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬"))
-    return s
+    return s.translate(_DIGITS[_lang]) if _lang in _DIGITS else s
 
 
 def size(b: int) -> str:
-    units = ["B", "KB", "MB", "GB", "TB"] if _lang == "en" else ["بایت", "ک‌ب", "م‌ب", "گ‌ب", "ت‌ب"]
+    units = {"en": ["B", "KB", "MB", "GB", "TB"], "ckb": ["بایت", "کب", "مب", "گب", "تب"]}.get(
+        _lang, ["بایت", "ک‌ب", "م‌ب", "گ‌ب", "ت‌ب"])
     v, i = float(b), 0
     while v >= 1024 and i < len(units) - 1:
         v /= 1024
         i += 1
     s = f"{v:.0f}" if i == 0 or v >= 100 else f"{v:.1f}"
-    if _lang == "fa":
-        s = s.translate(str.maketrans("0123456789.", "۰۱۲۳۴۵۶۷۸۹٫"))
+    if _lang in _DIGITS:
+        s = s.translate(_DIGITS[_lang])
     return f"{s} {units[i]}"
 
 
@@ -217,8 +267,9 @@ def date(ts: float, with_time: bool = False) -> str:
             s = j.strftime("%Y/%m/%d %H:%M" if with_time else "%Y/%m/%d")
         except ImportError:
             s = d.strftime("%Y/%m/%d")
-        return s.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
-    return d.strftime("%Y-%m-%d %H:%M" if with_time else "%Y-%m-%d")
+        return s.translate(_DIGITS["fa"])
+    s = d.strftime("%Y-%m-%d %H:%M" if with_time else "%Y-%m-%d")
+    return s.translate(_DIGITS["ckb"]) if _lang == "ckb" else s
 
 
 def parse_date(text: str) -> str | None:

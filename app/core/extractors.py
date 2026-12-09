@@ -17,8 +17,13 @@ KINDS = {
     "image": {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".gif", ".webp"},
     "powerpoint": {".pptx", ".pptm"},
     "text": {".txt", ".md", ".log", ".json", ".xml", ".html", ".htm", ".ini"},
+    # no text is read from these; they are found by name, type, size and date
+    "video": {".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".mpg", ".mpeg", ".3gp"},
+    "audio": {".mp3", ".wav", ".flac", ".aac", ".ogg", ".m4a", ".wma", ".opus"},
+    "archive": {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz", ".tgz"},
 }
 EXT_KIND = {ext: kind for kind, exts in KINDS.items() for ext in exts}
+TEXT_KINDS = {"word", "excel", "pdf", "image", "powerpoint", "text"}   # kinds whose text can be read
 
 
 def kind_of(path: str | Path) -> str:

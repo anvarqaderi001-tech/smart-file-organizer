@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS files (
     scanned_at  REAL,
     ocr_used    INTEGER DEFAULT 0,
     text_len    INTEGER DEFAULT 0,
-    error       TEXT
+    error       TEXT,
+    deep        INTEGER DEFAULT 1   -- 1 = text was read (or there is none to read)
 );
 CREATE INDEX IF NOT EXISTS ix_files_kind  ON files(kind);
 CREATE INDEX IF NOT EXISTS ix_files_mtime ON files(mtime);
@@ -81,6 +82,9 @@ class Database:
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA cache_size=-32000")  # ~32 MB page cache
         self.conn.executescript(SCHEMA)
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(files)")}
+        if "deep" not in cols:  # index created by version 1.0
+            self.conn.execute("ALTER TABLE files ADD COLUMN deep INTEGER DEFAULT 1")
         self.conn.commit()
 
     # -------------------------------------------------- low level helpers
@@ -101,12 +105,12 @@ class Database:
             self.conn.close()
 
     # -------------------------------------------------- files
-    def known_files(self, root: str) -> dict[str, tuple[float, int]]:
-        """path -> (mtime, size) for files already indexed under root."""
+    def known_files(self, root: str) -> dict[str, tuple[float, int, int]]:
+        """path -> (mtime, size, deep) for files already indexed under root."""
         prefix = str(Path(root))
-        rows = self.query("SELECT path, mtime, size FROM files WHERE path = ? OR path LIKE ? ESCAPE '\\'",
+        rows = self.query("SELECT path, mtime, size, deep FROM files WHERE path = ? OR path LIKE ? ESCAPE '\\'",
                           (prefix, _like_prefix(prefix)))
-        return {r["path"]: (r["mtime"], r["size"]) for r in rows}
+        return {r["path"]: (r["mtime"], r["size"], r["deep"]) for r in rows}
 
     def upsert_file(self, meta: dict, text: str, entities: list[Entity]) -> int:
         """Insert or replace one file with its text and entities (call commit() in batches)."""
@@ -114,8 +118,8 @@ class Database:
             c = self.conn
             row = c.execute("SELECT id FROM files WHERE path = ?", (meta["path"],)).fetchone()
             cols = ("path", "name", "folder", "ext", "kind", "size", "mtime", "ctime",
-                    "scanned_at", "ocr_used", "text_len", "error")
-            vals = tuple(meta.get(k) for k in cols)
+                    "scanned_at", "ocr_used", "text_len", "error", "deep")
+            vals = tuple(meta.get(k, 1 if k == "deep" else None) for k in cols)
             if row:
                 fid = row["id"]
                 c.execute(f"UPDATE files SET {', '.join(k + '=?' for k in cols)} WHERE id=?", vals + (fid,))
